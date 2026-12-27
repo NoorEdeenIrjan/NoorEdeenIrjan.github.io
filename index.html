@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noor Edeen Irjan | Fiber Ledger</title><meta name="description" content="Fiber access engineering and defensive security. Try an offline optical budget experiment."><meta property="og:title" content="Noor Edeen Irjan | Fiber Ledger"><meta property="og:type" content="website">
+<style>
+body{--bg:#0d1117;--ink:#e6edf3;--accent:#00e5a0;background:var(--bg);color:var(--ink);font:18px/1.65 system-ui;margin:auto;max-width:1060px;padding:4vw}
+body.light{--bg:#f4f8fb;--ink:#142739;--accent:#006650}header,section{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}section{padding:36px 0;border-bottom:1px solid #82909f}article{flex:1 1 300px}h1{font-size:clamp(42px,7vw,88px);line-height:1.08;letter-spacing:-.045em;margin:20px 0}html[dir=rtl] h1{letter-spacing:normal}a,b,output{color:var(--accent)}button,input{font:inherit;color:inherit;border:1px solid #82909f;background:transparent;padding:6px 13px;border-radius:8px}button{cursor:pointer}input{width:90px}output{display:block;font-size:32px;font-weight:bold}aside{background:#161b22;color:white;border-radius:18px;padding:24px;flex:1 1 290px}aside output{color:#00e5a0}label{display:flex;justify-content:space-between;gap:10px;margin:12px 0}img{border-radius:18%} @media(prefers-reduced-motion:no-preference){button:hover{transform:translateY(-2px)}body{transition:background .25s}}
+</style>
+<header><img src="logo.png" width="68" alt="NI"><a href="https://www.linkedin.com/in/noor-edeen-irjan-b1b3b7252/">LinkedIn ↗</a><button id="lang">العربية</button><button id="theme" data-ar="المظهر">Theme</button></header>
+<main><section><article><b data-ar="فلسطين  /  هندسة الاتصالات">PALESTINE  /  TELECOMMUNICATIONS</b><h1 data-ar="نور الدين عرجان">Noor Edeen Irjan</h1><p data-ar="مهندس دعم فني أعمل في شبكات الألياف الضوئية والبنية التحتية لمزوّدي الإنترنت. أهتم بتحليل السجلات لأغراض دفاعية.">Technical support engineer working with fiber access and ISP infrastructure. My research interests include defensive log analysis.</p></article></section>
+<section><article><b data-ar="تجربة هندسية  ٠١">EXPERIMENT  01</b><h2>Fiber Ledger</h2><p data-ar="غيّر طول الليف والاحتياطي. يحسب النموذج الهامش المتبقي عند أضعف إشارة باستخدام بيانات افتراضية.">Change the fiber length and reserve to test the weakest signal on a synthetic link.</p><p dir="ltr">1 dBm · 0.35 dB/km · 18.8 dB fixed<br>Rx −27 … −8 dBm · Tx max 4 dBm<br>Min loss 17 dB</p></article>
+<aside><label><span data-ar="المسافة (كم)">Length (km)</span><input id="km" type="number" min="0" max="1000" step=".001" value="12"></label><label><span data-ar="الاحتياطي (dB)">Reserve (dB)</span><input id="reserve" type="number" min="0" max="1000" step=".001" value="3"></label><span data-ar="الهامش المتبقي">Remaining margin</span><output dir="ltr" id="answer" aria-live="polite"></output></aside></section>
+<section><article><h2 data-ar="لماذا نفحص طرفي المجال؟">Why check both limits?</h2><p data-ar="عند فقد أدنى 17 dB تصل أقوى إشارة عند ‎−13 dBm. لو انخفض الفقد الأدنى إلى 10 لتجاوزت القدرة حد المستقبل بمقدار 2 dB حتى مع نجاح فحص الإشارة الضعيفة.">At 17 dB minimum loss, peak received power is −13 dBm. Reduce that minimum to 10 dB and the receiver exceeds its limit by 2 dB, even when the weak signal passes.</p></article><article><h2 data-ar="الدراسة">Education</h2><p data-ar="نظم المعلومات الحاسوبية، أمن المعلومات — جامعة القدس المفتوحة. دبلوم أنظمة المباني الذكية — جامعة بوليتكنك فلسطين.">Computer Information Systems, Information Security — Al-Quds Open University. Smart Building Systems diploma — Palestine Polytechnic University.</p></article></section></main>
+<script>
+// One direction, one wavelength. Integer arithmetic in millionths of a dB.
+const keys = 'txMin txMax sensitivity overload reserve km attenuation connections connectionLoss splices spliceLoss splitterLoss minLoss'.split(' ')
+
+function budget(input) {
+  if (!input || typeof input !== 'object' || Object.keys(input).length !== keys.length) {
+    throw new TypeError('Expected exactly the fields in examples/link.json')
+  }
+  const values = keys.map((key, i) => {
+    const n = input[key]
+    const count = key === 'connections' || key === 'splices'
+    if (!Number.isFinite(n) || Math.abs(n) > 1000 || (i >= 4 && n < 0) ||
+        (count ? !Number.isInteger(n) : Math.round(n * 1000) / 1000 !== n)) {
+      throw new RangeError('Invalid field: ' + key)
+    }
+    return count ? n : Math.round(n * 1000)
+  })
+  const [low, high, sensitivity, overload, reserve, km, rate, pairs, pairLoss,
+    joints, jointLoss, splitter, min] = values
+  if (high < low || sensitivity >= overload) throw new RangeError('Reversed power limits')
+  const parts = [km * rate, pairs * pairLoss * 1000, joints * jointLoss * 1000, splitter * 1000]
+  const loss = parts.reduce((a, b) => a + b)
+  if (loss < min * 1000) throw new RangeError('Minimum exceeds maximum path loss')
+  const weak = low * 1000 - loss
+  const strong = (high - min) * 1000
+  const margin = weak - (sensitivity + reserve) * 1000
+  const headroom = overload * 1000 - strong
+  const warnings = []
+  if (margin < 0) warnings.push('LOW_MARGIN')
+  if (headroom < 0) warnings.push('OVERLOAD')
+  return {
+    lossDb: loss / 1e6, componentsDb: parts.map(x => x / 1e6),
+    weakestDbm: weak / 1e6, strongestDbm: strong / 1e6,
+    marginDb: margin / 1e6, overloadHeadroomDb: headroom / 1e6, warnings
+  }
+}
+
+const sample={
+  "txMin": 1,
+  "txMax": 4,
+  "sensitivity": -27,
+  "overload": -8,
+  "reserve": 3,
+  "km": 12,
+  "attenuation": 0.35,
+  "connections": 4,
+  "connectionLoss": 0.5,
+  "splices": 8,
+  "spliceLoss": 0.1,
+  "splitterLoss": 16,
+  "minLoss": 17
+}
+
+const el=id=>document.getElementById(id)
+let ar=false
+function update(){
+  try{
+    const r=budget({...sample,km:el('km').valueAsNumber,reserve:el('reserve').valueAsNumber})
+    el('answer').textContent=r.marginDb+' dB'+(r.marginDb<0?' ⚠':'')
+  }catch{el('answer').textContent=ar?'تحقق من القيم':'Check input'}
+}
+document.oninput=update
+el('lang').onclick=()=>{
+  ar=!ar
+  document.documentElement.lang=ar?'ar':'en'
+  document.documentElement.dir=ar?'rtl':'ltr'
+  document.querySelectorAll('[data-ar]').forEach(n=>{n.dataset.en??=n.textContent;n.textContent=ar?n.dataset.ar:n.dataset.en})
+  el('lang').textContent=ar?'English':'العربية'
+  update()
+}
+el('theme').onclick=()=>document.body.classList.toggle('light')
+update()
+</script></html>
