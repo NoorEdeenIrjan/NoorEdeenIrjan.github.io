@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Security research lab | Noor Edeen Irjan</title>
+<style>
+body{margin:auto;max-width:880px;padding:5vw;background:#0d1117;color:#e6edf3;font:17px/1.55 system-ui}a,b{color:#00e5a0}h1{font-size:clamp(34px,6vw,60px);line-height:1.1}section{padding:5%;border:1px solid #394453;background:#161b22;border-radius:20px;margin:28px 0}input,textarea,output{box-sizing:border-box;width:100%;display:block;background:#0d1117;color:white;padding:14px;border-radius:9px;border:1px solid #758492;margin:8px 0 16px;font:16px monospace;overflow-wrap:anywhere}button{border:0;border-radius:8px;background:#00e5a0;color:#0d1117;font:bold 16px system-ui;padding:12px 18px}output{color:#00d9ff;white-space:pre-wrap}button:focus-visible{outline:3px solid white}
+</style>
+<a href="./">← Noor Edeen Irjan</a> · <a href="lab.html">Login review &amp; OSINT</a>
+<h1>Security research lab</h1>
+<p>Local processing only. Use synthetic counts and non-sensitive files.</p>
+<section id="anomaly"><b>01 / MACHINE LEARNING</b><h2>Login anomaly detector</h2>
+<p>Compare a new failed-login count with earlier five-minute windows. Use 5–500 historical counts from the same context.</p>
+<p lang="ar" dir="rtl">أدخل عدد محاولات الدخول الفاشلة لكل فترة من خمس دقائق، ثم أدخل عدد الفترة الجديدة. يقيس النموذج المسافة إلى ثالث أقرب قيمة. راجع النتيجة مع السجلات الأصلية، فالشذوذ وحده لا يثبت اختراقًا.</p>
+<label>Historical counts · القيم السابقة<textarea id="history" rows="2">1 2 0 1 3 2 1 0 2 1 1 2 3 1 2 0 2 1 3 2</textarea></label>
+<label>New count · القيمة الجديدة<input id="new" inputmode="numeric" value="12"></label>
+<button id="evaluate">Compare · مقارنة</button><output id="report" aria-live="polite"></output>
+<details><summary>How the threshold works · آلية الحساب</summary>
+<p>For each historical point, exclude itself and measure its distance to its third nearest neighbor. The threshold is the nearest-rank 95th percentile of those distances. A new score above it prompts review. This is a two-sided heuristic. Repeated values can yield a zero threshold. No incident labels or accuracy estimates are assumed.</p>
+<p dir="rtl" lang="ar">نستبعد كل نقطة عند حساب مسافتها إلى ثالث أقرب جار، ثم نأخذ المئين 95 للمسافات التاريخية. تظهر إشارة للمراجعة عند تجاوز الحد صعودًا أو هبوطًا في الأعداد. قد يصبح الحد صفرًا مع التكرار، ولا يمثّل نسبة دقة.</p></details></section>
+<section id="integrity"><b>02 / FILE INTEGRITY</b><h2>SHA-256 file check</h2>
+<p>Compare a local file with a trusted publisher’s checksum. A match alone cannot establish file safety.</p>
+<p dir="rtl" lang="ar">اختر ملفًا لا يتجاوز 16 ميبيبايت. يمكنك مقارنة بصمته بقيمة موثوقة من الناشر. لا يغادر الملف جهازك، والتطابق لا يثبت خلوه من البرمجيات الضارة.</p>
+<label>Local file · الملف<input type="file" id="file"></label>
+<label>Optional reference · البصمة المرجعية<input id="reference" spellcheck="false" autocomplete="off"></label>
+<button id="verify">Check file · تحقق</button><output id="result" aria-live="polite">Choose a file · اختر ملفًا</output></section>
+<script src="review.js"></script><script>
+const el=id=>document.getElementById(id)
+function compare(){
+  try {
+    const {value,threshold,review}=score(el('history').value,el('new').value)
+    el('report').textContent=(review?'Review · يحتاج مراجعة':'Within baseline · ضمن النطاق')+'\nDistance = '+value+'   Threshold = '+threshold
+  } catch(e){el('report').textContent=e.message}
+}
+el('evaluate').onclick=compare
+compare()
+let version=0
+el('integrity').oninput=()=>{version++;el('result').textContent='Check again · أعد التحقق'}
+el('anomaly').oninput=()=>{el('report').textContent='Compare again · أعد المقارنة'}
+el('verify').onclick=async()=>{
+  const current=++version
+  try {
+    const file=el('file').files[0]
+    if(!file || file.size>16777216)throw Error('Select a file up to 16 MiB · اختر ملفًا ضمن الحد')
+    const {hex,match}=await digest(await file.arrayBuffer(),el('reference').value)
+    if(version===current)el('result').textContent=(match===null?'SHA-256':match?'Match · مطابق':'Mismatch · غير مطابق')+'\n'+hex
+  } catch(e){if(version===current)el('result').textContent=e.message}
+}
+</script></html>
