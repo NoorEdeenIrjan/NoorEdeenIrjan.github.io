@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Security &amp; OSINT lab | Noor Edeen Irjan</title>
+<style>body{margin:5vw auto;padding:0 5vw;max-width:870px;background:#0d1117;color:#e6edf3;font:17px/1.6 system-ui}a,b{color:#00e5a0}h1{font-size:clamp(30px,6vw,60px);line-height:1.1}textarea,pre{box-sizing:border-box;background:#161b22;color:#e6edf3;padding:16px;width:100%;border:1px solid #8b949e;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 monospace}button{background:#00e5a0;color:#0d1117;font:bold 16px system-ui;padding:12px 18px;border:0;border-radius:8px;margin:8px 4px}button[aria-pressed=false]{background:#cedbe4}button:focus-visible{outline:3px solid white;outline-offset:3px}</style>
+<a href="./">← Noor Edeen Irjan</a>
+<h1>Security &amp; OSINT lab</h1>
+<p>Use synthetic or redacted records only. Processing stays in this tab. Switching tools keeps your edits until reload.</p>
+<p lang="ar" dir="rtl">استخدم بيانات اصطناعية أو منزوعة الهوية. لا تضع أسرارًا في الروابط. تعمل الأداتان داخل المتصفح دون زيارة المصادر.</p>
+<button id="auth">Login review · الدخول</button><button id="sources">OSINT · المصادر</button>
+<p id="explain"></p><p id="arabic" dir="rtl" lang="ar"></p>
+<label for="data">UTC records · سجلات بتوقيت UTC</label>
+<textarea spellcheck="false" autocomplete="off" id="data" rows="6" maxlength="200000"></textarea>
+<button id="run">Analyze · تحليل</button>
+<pre aria-live="polite" id="report"></pre>
+<script src="tools.js"></script><script>
+const $ = id => document.getElementById(id)
+const samples = {
+ auth: ['00 FAIL','01 FAIL','02 FAIL','04 OK'].map(x=>'2026-01-01T00:'+x.slice(0,2)+':00Z lab '+x.slice(3)).join('\n'),
+ sources: '2026-01-01T00:00:00Z https://example.org/report?utm_source=demo\n2026-01-02T00:00:00Z https://example.org/report#intro'
+}
+let mode
+function run(){
+ try { $('report').textContent=JSON.stringify(analyze($('data').value,mode),null,2) }
+ catch(e){ $('report').textContent='Check input · راجع البيانات — '+e.message }
+}
+function select(next){
+ if(mode) samples[mode]=$('data').value
+ mode=next
+ const auth=mode==='auth'
+ for(const n of ['auth','sources']) $(n).setAttribute('aria-pressed',String(n===mode))
+ $('explain').textContent=auth?'Flag a success after at least three failures for one account within five minutes. Review the referenced rows. A match alone cannot prove compromise.':'Group HTTP(S) references by URL after removing fragments and utm_ fields. Keep original evidence separately. Matching URLs can still point to different content.'
+ $('arabic').textContent=auth?'يعرض نجاح الدخول بعد ثلاثة إخفاقات أو أكثر للحساب نفسه خلال خمس دقائق. راجع أرقام السطور قبل الاستنتاج. النتيجة الفارغة تعني عدم مطابقة القاعدة.':'يجمع الروابط بعد إزالة أجزاء الصفحة ومعاملات utm_ ويعرض أول وآخر رصد وأرقام السطور. تكرار الرابط لا يثبت صحة المحتوى أو استقلال المصادر.'
+ $('data').value=samples[mode]
+ run()
+}
+$('auth').onclick=()=>select('auth')
+$('sources').onclick=()=>select('sources')
+$('run').onclick=run
+select(location.hash==='#sources'?'sources':'auth')
+</script></html>
